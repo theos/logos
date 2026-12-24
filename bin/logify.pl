@@ -59,6 +59,15 @@ while (my $line = <>) {
 		my $propertyName = $3;
 		(my $type = $2) =~ s/\s+$//;
 		my $readonly = scalar(grep(/readonly/, @attributes));
+		my ($nullability) = grep(/^(nullable|nonnull|null_unspecified|null_resettable)$/, @attributes);
+		my $setterType = $type;
+		if (defined $nullability) {
+			if ($nullability eq "null_resettable") {
+				$setterType = Logos::Method::toCNullability("nullable $type");
+				$nullability = "nonnull";
+			}
+			$type = Logos::Method::toCNullability("$nullability $type");
+		}
 		my %methods = ("setter" => "set".ucfirst($propertyName).":", "getter" => $propertyName);
 		foreach my $attribute (@attributes) {
 			next if ($attribute !~ /=/);
@@ -66,7 +75,7 @@ while (my $line = <>) {
 			$methods{$x[0]} = $x[1];
 		}
 		if ($readonly == 0) {
-			my $setter = "- (void)".$methods{"setter"}."($type)$propertyName";
+			my $setter = "- (void)".$methods{"setter"}."($setterType)$propertyName";
 			print logLineForDeclaration($setter) if (!isLogged($setter));
 		}
 		my $getter = "- ($type)".$methods{"getter"};
@@ -92,20 +101,22 @@ sub isLogged {
 
 sub logLineForDeclaration {
 	my $declaration = shift;
-	$declaration =~ m/^[+-]\s*\((.*?)\).*?/;
+	# Require a selector start after the return type, so block return types like (void (^)(void)) match whole.
+	$declaration =~ m/^[+-]\s*\((.*?)\)(?=\s*[\$\w:])/;
 
 	if ((defined $opt_include || defined $opt_exclude) && !shouldLogDeclaration($declaration)) {
 		# line != $opt_include || line == $opt_exclude
 		return "";
 	}
 
-	my $rtype = $1;
+	my $rtype = Logos::Method::toCNullability($1);
 	my $innards = "%log; ";
 	if ($rtype ne "void") {
-		if ($rtype eq "instancetype") {
-			$rtype = "id";
+		if (Logos::Method::unqualified($rtype) eq "instancetype") {
+			my $qualifier = Logos::Method::nullabilityQualifier($rtype);
+			$rtype = $qualifier eq "" ? "id" : "id $qualifier";
 		}
-		$innards .= "$rtype r = %orig; ";
+		$innards .= Logos::Method::declarationForTypeWithName($rtype, "r")." = %orig; ";
 		$innards .= "NSLog(@\" = ".Logos::Method::formatCharForArgType($rtype)."\", ".Logos::Method::printArgForArgType($rtype, "r")."); " if defined Logos::Method::printArgForArgType($rtype, "r");
 		$innards .= "return r; ";
 	} else {
