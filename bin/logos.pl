@@ -389,7 +389,7 @@ foreach my $line (@lines) {
 			}
 
 			$method->scope($scope);
-			$method->return($return);
+			$method->return(Logos::Method::toCNullability($return));
 
 			if(defined $newMethodTypeEncoding) {
 				$method->setNew(1);
@@ -412,7 +412,7 @@ foreach my $line (@lines) {
 				push(@selparts, $keyword);
 
 				last if !$2;  # Exit the loop if there are no args (single keyword.)
-				$method->addArgument($3 ? $4 : "id", $5);
+				$method->addArgument(Logos::Method::toCNullability($3 ? $4 : "id"), $5);
 			}
 
 			if($line =~ /\G\s*,\s*.../gc) {
@@ -673,7 +673,7 @@ foreach my $line (@lines) {
 		} elsif($line =~ /\G%config\s*\(\s*(\w+)\s*=\s*(.*?)\s*\)/gc) {
 			$main::CONFIG{$1} = $2;
 			patchHere(undef);
-		} elsif($line =~ /\G%property\s*(?:\((\s*\w+\s*(?:,\s*(?:\w|\=|:)+\s*)*)\))?\s*([a-zA-Z_\$][\w\$]*(?:\s*[a-zA-Z_\$][\w\$]*)*(?:\s*\*+)*)\s*(\b[a-zA-Z_\$][\w\$]*+)\s*;/gc){
+		} elsif($line =~ /\G%property\s*(?:\((\s*\w+\s*(?:,\s*(?:\w|\=|:)+\s*)*)\))?\s*([a-zA-Z_\$][\w\$]*(?:\s*[a-zA-Z_\$][\w\$]*)*(?:\s*\*+(?:\s*(?:_Nullable|_Nonnull|_Null_unspecified|__nullable|__nonnull|__null_unspecified))?)*)\s*(\b[a-zA-Z_\$][\w\$]*+)\s*;/gc){
 			nestingMustContain($lineno, "%property", \@nestingstack, "hook", "subclass");
 
 			$currentClass->hasinstancehooks(1);
@@ -687,7 +687,7 @@ foreach my $line (@lines) {
 			my @attributes = split/\(?\s*,\s*\)?/, $1;
 			my $type = $2;
 			my $name = $3;
-			my ($assign, $retain, $copy, $nonatomic, $readonly, $getter, $setter);
+			my ($assign, $retain, $copy, $nonatomic, $readonly, $getter, $setter, $nullability);
 			my $numattr = 0;
 
 			foreach(@attributes) {
@@ -705,11 +705,23 @@ foreach my $line (@lines) {
 					$nonatomic = 1;
 				} elsif($_ eq "readonly") {
 					$readonly = 1;
+				} elsif($_ =~ /^(nullable|nonnull|null_unspecified|null_resettable)$/) {
+					$nullability = $1;
 				} elsif($_ =~ /readwrite|weak|class/) {
 					fileError($lineno, "property attribute '".$_."' not supported.");
 				} else {
 					fileError($lineno, "unknown property attribute '".$_."'.");
 				}
+			}
+
+			my $setterType;
+			if(defined $nullability) {
+				if($nullability eq "null_resettable") {
+					# The getter never returns nil; the setter accepts nil to reset the value.
+					$setterType = Logos::Method::toCNullability("nullable $type");
+					$nullability = "nonnull";
+				}
+				$type = Logos::Method::toCNullability("$nullability $type");
 			}
 
 			if($assign && $retain) {
@@ -733,6 +745,7 @@ foreach my $line (@lines) {
 			my $property = Property->new();
 			$property->class($currentClass);
 			$property->type($type);
+			$property->setterType($setterType);
 			$property->name($name);
 			$property->readonly($readonly);
 

@@ -94,7 +94,7 @@ sub initializers {
 	} else {
 		if(!$method->type) {
 			$r .= "char _typeEncoding[1024]; unsigned int i = 0; ";
-			for ($method->return, "id", "SEL", @{$method->argtypes}) {
+			for (map Logos::Method::unqualified($_), $method->return, "id", "SEL", @{$method->argtypes}) {
 				my $typeEncoding = Logos::Method::typeEncodingForArgType($_);
 				if(defined $typeEncoding) {
 					my @typeEncodingBits = split(//, $typeEncoding);

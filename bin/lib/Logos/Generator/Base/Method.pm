@@ -56,12 +56,10 @@ sub selfTypeForMethod {
 sub returnTypeForMethod {
 	my $self = shift;
 	my $method = shift;
-	if($method->methodFamily ne "") {
-		return $method->class->type;
-	}
 	my $result = $method->return;
-	if ($result eq "instancetype") {
-		return $method->class->type;
+	if($method->methodFamily ne "" || Logos::Method::unqualified($result) eq "instancetype") {
+		my $qualifier = Logos::Method::nullabilityQualifier($result);
+		return $qualifier eq "" ? $method->class->type : $method->class->type." ".$qualifier;
 	}
 	return $result;
 }

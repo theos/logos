@@ -112,19 +112,61 @@ sub _new_selector {
 	}
 }
 
+# Nullability. ObjC method signatures accept the context-sensitive keywords
+# (nullable, nonnull, null_unspecified) before a type, but C does not, and Logos
+# emits C functions. toCNullability rewrites them to the C qualifiers, which go
+# after the pointer declarator. The qualifiers are otherwise kept, so Clang can
+# still diagnose nil passed to a _Nonnull parameter, etc.
+my %objcNullabilityToC = (
+	nullable => "_Nullable",
+	nonnull => "_Nonnull",
+	null_unspecified => "_Null_unspecified",
+);
+my $cNullabilityWord = qr/\b(?:_Nullable|_Nonnull|_Null_unspecified|__nullable|__nonnull|__null_unspecified)\b/;
+
+sub toCNullability {
+	my $type = shift;
+	return $type unless $type =~ /^\s*(?:__)?(nullable|nonnull|null_unspecified)\s+(.*?)\s*$/;
+	my $qualifier = $objcNullabilityToC{$1};
+	$type = $2;
+	if ($type =~ /\(\^/) {
+		# Block pointer: the qualifier goes after the caret, e.g. void (^ _Nullable)(void)
+		$type =~ s/\(\^/(^ $qualifier/;
+	} else {
+		$type .= " $qualifier";
+	}
+	return $type;
+}
+
+# The type with any C nullability qualifiers removed, for matching against known types.
+sub unqualified {
+	my $type = shift;
+	$type =~ s/\s*$cNullabilityWord//g;
+	$type =~ s/^\s+|\s+$//g;
+	return $type;
+}
+
+# The C nullability qualifier on a type, or "" if it has none.
+sub nullabilityQualifier {
+	my $type = shift;
+	my ($qualifier) = $type =~ /($cNullabilityWord)/;
+	return defined $qualifier ? $qualifier : "";
+}
+
 sub methodFamily {
 	my $self = shift;
 	my $selector = $self->selector;
+	my $return = unqualified($self->return);
 	if ($self->scope eq "+") {
 		if ($selector =~ /^alloc($|[A-Z,:])/) {
-			return "alloc" if $self->return eq "id" || $self->return eq "instancetype";
+			return "alloc" if $return eq "id" || $return eq "instancetype";
 		}
 		if ($selector eq "new") {
-			return "new" if $self->return eq "id" || $self->return eq "instancetype";
+			return "new" if $return eq "id" || $return eq "instancetype";
 		}
 	} else {
 		if ($selector =~ /^init($|[A-Z,:])/) {
-			return "init" if $self->return eq "id" || $self->return eq "instancetype";
+			return "init" if $return eq "id" || $return eq "instancetype";
 		}
 		if (($selector eq "copy") || ($selector eq "copyWithZone:")) {
 			return "copy";
@@ -137,7 +179,7 @@ sub methodFamily {
 }
 
 sub printArgForArgType {
-	my $argtype = shift;
+	my $argtype = unqualified(shift);
 	my $argname = shift;
 
 	my ($formatchar, $fallthrough) = formatCharForArgType($argtype);
@@ -159,7 +201,7 @@ sub printArgForArgType {
 }
 
 sub formatCharForArgType {
-	local $_ = shift;
+	local $_ = unqualified(shift);
 	s/^\s+//g;
 	s/\s+$//g;
 
@@ -225,7 +267,7 @@ sub formatCharForArgType {
 }
 
 sub typeEncodingForArgType {
-	local $_ = shift;
+	local $_ = unqualified(shift);
 	s/^\s+//g;
 	s/\s+$//g;
 
@@ -282,7 +324,10 @@ sub declarationForTypeWithName {
 		$closing = $newclosing;
 	}
 	my $out = $argtype;
-	substr($out, $offset-$opening+$closing-1, 0, $argname);
+	my $pos = $offset-$opening+$closing-1;
+	# Separate the name from a trailing qualifier, e.g. (^ _Nullable) -> (^ _Nullable handler)
+	my $sep = substr($out, $pos-1, 1) =~ /\w/ ? " " : "";
+	substr($out, $pos, 0, $sep.$argname);
 	return $out;
 }
 
