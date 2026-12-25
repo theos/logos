@@ -278,6 +278,7 @@ foreach my $line (@lines) {
 
 			my $classname = $1;
 			my $superclassname = $2;
+			fileError($lineno, "%subclass $classname must be declared before it is used as a superclass or hooked") if defined($currentGroup->getClassNamed($classname));
 			my $superclass = $currentGroup->addClassNamed($superclassname);
 			$superclass->required(1);
 			$currentClass = Subclass->new();
