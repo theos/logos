@@ -15,15 +15,11 @@ sub preamble {
 	if ($skipIncludes) {
 		return $self->SUPER::preamble();
 	} else {
-		my @includes = (
-			$self->SUPER::preamble(),
+		return join("\n", ($self->SUPER::preamble(),
 			"#import <libhooker/libblackjack.h>",
-			"#import <objc/runtime.h>"
-		);
-		if($main::CONFIG{"hookf_lookup"} && $main::CONFIG{"hookf_lookup"} !~ /^(?:0|false|no|off)$/i) {
-			push(@includes, "#import <dlfcn.h>");
-		}
-		return join("\n", @includes);
+			"#import <objc/runtime.h>",
+			"#import <dlfcn.h>"
+		));
 	}
 }
 
