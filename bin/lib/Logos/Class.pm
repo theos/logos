@@ -38,7 +38,6 @@ sub expression {
 	my $self = shift;
 	if(@_) {
 		$self->{EXPR} = shift;
-		$self->type("id");
 		$self->{OVERRIDDEN} = 1;
 	}
 	return $self->{EXPR};
@@ -58,6 +57,12 @@ sub type {
 	my $self = shift;
 	if(@_) { $self->{TYPE} = shift; }
 	return $self->{TYPE} if $self->{TYPE};
+	# Classes resolved through an expression keep id unless typed_self is enabled.
+	# The hook name is only an alias and may not match the runtime class.
+	if($self->{EXPR}) {
+		my $typed = $main::CONFIG{"typed_self"};
+		return "id" if !defined($typed) || $typed !~ /^(?:1|true|yes|on)$/i;
+	}
 	return $self->{NAME}."*";
 }
 

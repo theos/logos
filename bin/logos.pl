@@ -32,6 +32,7 @@ use Logos::Generator;
 %main::CONFIG = (
 	generator => "MobileSubstrate",
 	warnings => "default",
+	typed_self => 0,
 );
 $main::warnings = 0;
 
@@ -42,6 +43,7 @@ Options:
   [-c|--config]		Modify Logos' configuration (MobileSubstrate, default)
      -c generator=[internal|libhooker|MobileSubstrate]
      -c warnings=[default|error|none]
+     -c typed_self=[0|1]
   [-h|--help]		Display this page
 EOF
 
@@ -264,7 +266,11 @@ foreach my $line (@lines) {
 			}
 
 			$currentClass = $currentGroup->addClassNamed($className);
-			$currentClass->expression($expr) if defined($expr);
+			if(defined($expr)) {
+				$currentClass->expression($expr);
+				# Module_Class is a sanitized identifier, not the Swift class name.
+				$currentClass->type("id");
+			}
 			$classes{$currentClass->name}++;
 			patchHere(undef);
 		} elsif($line =~ /\G%subclass\s+([\$_\w]+)\s*:\s*([\$_\w]+)\s*(\<\s*(.*?)\s*\>)?/gc) {
