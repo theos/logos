@@ -816,6 +816,11 @@ foreach my $line (@lines) {
 			}
 
 			$currentFunction = $currentGroup->addFunction($args);
+			if($currentFunction->isLookup) {
+				if(!defined($currentFunction->symbol) || $currentFunction->symbol eq "" || (defined($currentFunction->library) && $currentFunction->library eq "") || $currentFunction->symbol =~ /:/) {
+					fileError($lineno, "invalid symbol string in %hookf: ".$currentFunction->name);
+				}
+			}
 
 			my $patch = Patch->new();
 			$patch->line($lineno);

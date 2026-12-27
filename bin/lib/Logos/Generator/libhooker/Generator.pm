@@ -17,7 +17,8 @@ sub preamble {
 	} else {
 		return join("\n", ($self->SUPER::preamble(),
 			"#import <libhooker/libblackjack.h>",
-			"#import <objc/runtime.h>"
+			"#import <objc/runtime.h>",
+			"#import <dlfcn.h>"
 		));
 	}
 }
