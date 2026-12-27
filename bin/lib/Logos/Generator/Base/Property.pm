@@ -33,6 +33,8 @@ sub definition {
 
 	my $readonly = $property->readonly;
 	my $propertyType = $property->type;
+	my $encodeType = Logos::Method::unqualified($propertyType);
+	my $setterType = $property->setterType // $propertyType;
 	my $propertyClass = $property->class->name;
 	my $propertyGetter = $property->getter;
 	my $propertyGetterName = $self->getterName($property);
@@ -53,9 +55,9 @@ sub definition {
 
 		# Build setter
 		my $setter_func = "__attribute__((used)) "; # If the property is never accessed, clang's optimizer will remove the getter/setter if this attribute isn't specified
-		$setter_func .= "static void $propertySetterName($propertyClass * __unused self, SEL __unused _cmd, $propertyType rawValue) ";
+		$setter_func .= "static void $propertySetterName($propertyClass * __unused self, SEL __unused _cmd, $setterType rawValue) ";
 		if($wrapValue) {
-			$setter_func .= "{ NSValue * value = [NSValue valueWithBytes:&rawValue objCType:\@encode($propertyType)]; objc_setAssociatedObject(self, (void *)$propertyGetterName, value, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }";
+			$setter_func .= "{ NSValue * value = [NSValue valueWithBytes:&rawValue objCType:\@encode($encodeType)]; objc_setAssociatedObject(self, (void *)$propertyGetterName, value, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }";
 		} else {
 			$setter_func .= "{ objc_setAssociatedObject(self, (void *)$propertyGetterName, rawValue, $propertyAssociationPolicy); }";
 		}
@@ -81,6 +83,7 @@ sub initializers {
 	my $nonatomic = $property->nonatomicFlag;
 	my $name = $property->name;
 	my $propertyType = $property->type;
+	my $encodeType = Logos::Method::unqualified($propertyType);
 	my $propertyGetter = $property->getter;
 	my $propertyGetterName = $self->getterName($property);
 	my $propertySetter = $property->setter;
@@ -98,7 +101,7 @@ sub initializers {
 		$build .= $self->addAttribute("_attributes", "attrc", "&");
 	} else {
 		# Type encoding of non-object properties should be
-		$build .= $self->addAttribute("_attributes", "attrc", "T", "\@encode($propertyType)");
+		$build .= $self->addAttribute("_attributes", "attrc", "T", "\@encode($encodeType)");
 	}
 	if ($readonly) {
 		$build .= $self->addAttribute("_attributes", "attrc", "R");
@@ -120,11 +123,11 @@ sub initializers {
 	if (!$readonly) {
 		$build .= " char _typeEncoding[1024];";
 		# Getter
-		$build .= " snprintf(_typeEncoding, 1024, \"%s\@:\", \@encode($propertyType));";
+		$build .= " snprintf(_typeEncoding, 1024, \"%s\@:\", \@encode($encodeType));";
 		$build .= " class_addMethod($logosClassVar, \@selector($propertyGetter), (IMP)&$propertyGetterName, _typeEncoding);";
 
 		# Setter
-		$build .= " snprintf(_typeEncoding, 1024, \"v\@:%s\", \@encode($propertyType));";
+		$build .= " snprintf(_typeEncoding, 1024, \"v\@:%s\", \@encode($encodeType));";
 		$build .= " class_addMethod($logosClassVar, \@selector($propertySetter:), (IMP)&$propertySetterName, _typeEncoding);";
 	}
 

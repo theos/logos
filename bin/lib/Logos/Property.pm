@@ -48,6 +48,12 @@ sub type {
 	return $self->{TYPE};
 }
 
+sub setterType {
+	my $self = shift;
+	if(@_) { $self->{SETTERTYPE} = shift; }
+	return $self->{SETTERTYPE};
+}
+
 sub readonly {
 	my $self = shift;
 	if(@_) { $self->{READONLY} = shift; }
