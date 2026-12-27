@@ -32,7 +32,7 @@ use Logos::Generator;
 %main::CONFIG = (
 	generator => "MobileSubstrate",
 	warnings => "default",
-	typed_self => 0,
+	typed_self => "0",
 );
 $main::warnings = 0;
 
@@ -838,6 +838,16 @@ while(scalar(@nestingstack) > 0) {
 	my $closing = pop(@nestingstack);
 	my @parts = split(/:/, $closing);
 	fileWarning($lineno, "missing %end (%".$parts[0]." opened at ".lineDescriptionForPhysicalLine($parts[1])." extends to EOF)");
+}
+
+# Expression-resolved classes keep id unless typed_self is enabled.
+# Dotted Swift hooks already pin type to id: the rewritten name is not a class.
+if(($main::CONFIG{"typed_self"} // "") ne "1") {
+	foreach my $group (@groups) {
+		foreach my $class (@{$group->classes}) {
+			$class->type("id") if $class->expression;
+		}
+	}
 }
 
 Logos::Generator::use($main::CONFIG{"generator"});
