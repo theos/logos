@@ -10,6 +10,9 @@ sub new {
 	$self->{RETVAL} = undef;
 	$self->{ARGS} = [];
 	$self->{GROUP} = undef;
+	$self->{IS_LOOKUP} = 0;
+	$self->{LIBRARY} = undef;
+	$self->{SYMBOL} = undef;
 	bless($self, $function);
 	return $self;
 }
@@ -19,8 +22,40 @@ sub new {
 # #####################
 sub name {
 	my $self = shift;
-	if(@_) { $self->{NAME} = shift; }
+	if(@_) {
+		$self->{NAME} = shift;
+		if(defined($self->{NAME}) && $self->{NAME} =~ /^"(.*)"$/) {
+			$self->{IS_LOOKUP} = 1;
+			my $raw = $1;
+			if($raw =~ /^(.*):([^:]+)$/) {
+				$self->{LIBRARY} = $1;
+				$self->{SYMBOL} = $2;
+			} else {
+				$self->{LIBRARY} = undef;
+				$self->{SYMBOL} = $raw;
+			}
+		} else {
+			$self->{IS_LOOKUP} = 0;
+			$self->{LIBRARY} = undef;
+			$self->{SYMBOL} = undef;
+		}
+	}
 	return $self->{NAME};
+}
+
+sub isLookup {
+	my $self = shift;
+	return $self->{IS_LOOKUP};
+}
+
+sub library {
+	my $self = shift;
+	return $self->{LIBRARY};
+}
+
+sub symbol {
+	my $self = shift;
+	return $self->{SYMBOL};
 }
 
 sub expression {

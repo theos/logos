@@ -2,19 +2,14 @@ package Logos::Generator::MobileSubstrate::Function;
 use strict;
 use parent qw(Logos::Generator::Base::Function);
 
-sub _initExpression {
-	my $self = shift;
-	my $function = shift;
-	return $function->expression if $function->expression;
-	if($function->name =~ /^"(.*)"$/) {
-		my $raw = $1;
-		if($raw =~ /^(.*):([^:]+)$/) {
-			my ($lib, $sym) = ($1, $2);
-			return "({ MSImageRef _logos_img = MSGetImageByName(\"$lib\"); _logos_img ? MSFindSymbol(_logos_img, \"$sym\") : NULL; })";
-		}
-		return "MSFindSymbol(NULL, ".$function->name.")";
-	}
-	return $self->SUPER::_initExpression($function);
+sub _globalLookupExpression {
+	my ($self, $sym) = @_;
+	return "MSFindSymbol(NULL, \"$sym\")";
+}
+
+sub _libraryLookupExpression {
+	my ($self, $lib, $sym) = @_;
+	return "({ MSImageRef _logos_img = MSGetImageByName(\"$lib\"); _logos_img ? MSFindSymbol(_logos_img, \"$sym\") : NULL; })";
 }
 
 sub initializers {

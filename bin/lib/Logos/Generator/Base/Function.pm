@@ -5,10 +5,23 @@ use Logos::Util;
 use parent qw(Logos::Generator::Base::Common);
 
 
+sub _globalLookupExpression {
+	::fileError(-1, "Base::Function does not implement _globalLookupExpression");
+}
+
+sub _libraryLookupExpression {
+	::fileError(-1, "Base::Function does not implement _libraryLookupExpression");
+}
+
 sub _initExpression {
 	my $self = shift;
 	my $function = shift;
 	return $function->expression if $function->expression;
+	if($function->isLookup) {
+		return defined($function->library)
+			? $self->_libraryLookupExpression($function->library, $function->symbol)
+			: $self->_globalLookupExpression($function->symbol);
+	}
 	return "(void *)".$function->name;
 }
 
@@ -16,8 +29,8 @@ sub _symbolName {
 	my $self = shift;
 	my $tag = shift;
 	my $function = shift;
-	if($function->name =~ /^"(.*)"$/) {
-		my $sanitized = $1;
+	if($function->isLookup) {
+		my $sanitized = defined($function->library) ? $function->library."_".$function->symbol : $function->symbol;
 		$sanitized =~ s/[^A-Za-z0-9_]/_/g;
 		return Logos::sigil($tag, $function->group->name, "lookup", $sanitized);
 	}

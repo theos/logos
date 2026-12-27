@@ -818,12 +818,11 @@ foreach my $line (@lines) {
 			}
 
 			$currentFunction = $currentGroup->addFunction($args);
-			if(defined($currentFunction->name) && $currentFunction->name =~ /^"(.*)"$/) {
-				my $raw = $1;
+			if($currentFunction->isLookup) {
 				if(!$main::CONFIG{"hookf_lookup"} || $main::CONFIG{"hookf_lookup"} =~ /^(?:0|false|no|off)$/i) {
 					fileError($lineno, "%hookf with a string literal is disabled by default; opt in with %config(hookf_lookup=1) or use %init(symbol = expr)");
 				}
-				if($raw eq "" || ($raw =~ /:/ && $raw !~ /^.+:[^:]+$/)) {
+				if(!defined($currentFunction->symbol) || $currentFunction->symbol eq "" || (defined($currentFunction->library) && $currentFunction->library eq "") || $currentFunction->symbol =~ /:/) {
 					fileError($lineno, "invalid symbol string in %hookf: ".$currentFunction->name);
 				}
 			}
