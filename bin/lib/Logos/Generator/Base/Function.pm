@@ -16,6 +16,11 @@ sub _symbolName {
 	my $self = shift;
 	my $tag = shift;
 	my $function = shift;
+	if($function->name =~ /^"(.*)"$/) {
+		my $sanitized = $1;
+		$sanitized =~ s/[^A-Za-z0-9_]/_/g;
+		return Logos::sigil($tag, $function->group->name, "lookup", $sanitized);
+	}
 	return Logos::sigil($tag, $function->group->name, $function->name);
 }
 

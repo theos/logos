@@ -32,6 +32,7 @@ use Logos::Generator;
 %main::CONFIG = (
 	generator => "MobileSubstrate",
 	warnings => "default",
+	hookf_lookup => 0,
 );
 $main::warnings = 0;
 
@@ -42,6 +43,7 @@ Options:
   [-c|--config]		Modify Logos' configuration (MobileSubstrate, default)
      -c generator=[internal|libhooker|MobileSubstrate]
      -c warnings=[default|error|none]
+     -c hookf_lookup=[0|1]
   [-h|--help]		Display this page
 EOF
 
@@ -816,6 +818,15 @@ foreach my $line (@lines) {
 			}
 
 			$currentFunction = $currentGroup->addFunction($args);
+			if(defined($currentFunction->name) && $currentFunction->name =~ /^"(.*)"$/) {
+				my $raw = $1;
+				if(!$main::CONFIG{"hookf_lookup"} || $main::CONFIG{"hookf_lookup"} =~ /^(?:0|false|no|off)$/i) {
+					fileError($lineno, "%hookf with a string literal is disabled by default; opt in with %config(hookf_lookup=1) or use %init(symbol = expr)");
+				}
+				if($raw eq "" || ($raw =~ /:/ && $raw !~ /^.+:[^:]+$/)) {
+					fileError($lineno, "invalid symbol string in %hookf: ".$currentFunction->name);
+				}
+			}
 
 			my $patch = Patch->new();
 			$patch->line($lineno);
