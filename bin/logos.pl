@@ -32,6 +32,7 @@ use Logos::Generator;
 %main::CONFIG = (
 	generator => "MobileSubstrate",
 	warnings => "default",
+	typed_self => "0",
 );
 $main::warnings = 0;
 
@@ -42,6 +43,7 @@ Options:
   [-c|--config]		Modify Logos' configuration (MobileSubstrate, default)
      -c generator=[internal|libhooker|MobileSubstrate]
      -c warnings=[default|error|none]
+     -c typed_self=[0|1]
   [-h|--help]		Display this page
 EOF
 
@@ -264,7 +266,11 @@ foreach my $line (@lines) {
 			}
 
 			$currentClass = $currentGroup->addClassNamed($className);
-			$currentClass->expression($expr) if defined($expr);
+			if(defined($expr)) {
+				$currentClass->expression($expr);
+				# Module_Class is a sanitized identifier, not the Swift class name.
+				$currentClass->type("id");
+			}
 			$classes{$currentClass->name}++;
 			patchHere(undef);
 		} elsif($line =~ /\G%subclass\s+([\$_\w]+)\s*:\s*([\$_\w]+)\s*(\<\s*(.*?)\s*\>)?/gc) {
@@ -832,6 +838,16 @@ while(scalar(@nestingstack) > 0) {
 	my $closing = pop(@nestingstack);
 	my @parts = split(/:/, $closing);
 	fileWarning($lineno, "missing %end (%".$parts[0]." opened at ".lineDescriptionForPhysicalLine($parts[1])." extends to EOF)");
+}
+
+# Expression-resolved classes keep id unless typed_self is enabled.
+# Dotted Swift hooks already pin type to id: the rewritten name is not a class.
+if(($main::CONFIG{"typed_self"} // "") ne "1") {
+	foreach my $group (@groups) {
+		foreach my $class (@{$group->classes}) {
+			$class->type("id") if $class->expression;
+		}
+	}
 }
 
 Logos::Generator::use($main::CONFIG{"generator"});

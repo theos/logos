@@ -38,7 +38,6 @@ sub expression {
 	my $self = shift;
 	if(@_) {
 		$self->{EXPR} = shift;
-		$self->type("id");
 		$self->{OVERRIDDEN} = 1;
 	}
 	return $self->{EXPR};
