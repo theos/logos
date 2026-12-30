@@ -25,6 +25,7 @@ use aliased 'Logos::Class';
 use aliased 'Logos::Subclass';
 use aliased 'Logos::StaticClassGroup';
 use aliased 'Logos::Property';
+use aliased 'Logos::Ivar';
 use aliased 'Logos::Function';
 
 use Logos::Generator;
@@ -795,6 +796,22 @@ foreach my $line (@lines) {
 			$patch->range($patchStart, pos($line));
 			$patch->source(Patch::Source::Generator->new($property, 'definition'));
 			addPatch($patch);
+		} elsif($line =~ /\G%ivar\s+([a-zA-Z_\$][\w\$]*(?:\s*<[^>;]+>)?(?:\s+[a-zA-Z_\$][\w\$]*)*(?:\s*\*+)*)\s*(\b[a-zA-Z_\$][\w\$]*)\s*;/gc) {
+			# %ivar <type> <name>;
+			fileError($lineno, "%ivar does not make sense inside a block") if($directiveDepth >= 1);
+			nestingMustContain($lineno, "%ivar", \@nestingstack, "subclass");
+
+			my $type = $1;
+			my $name = $2;
+
+			if(defined($currentClass->getIvarNamed($name))) {
+				fileError($lineno, "duplicate ivar '$name' in %subclass ".$currentClass->name);
+			}
+
+			my $ivar = Ivar->new($name, $type);
+			$currentClass->addIvar($ivar);
+
+			patchHere(undef);
 		} elsif($line =~ /\G%hookf\b/gc) {
 			#%hookf
 			fileError($lineno, "%hookf does not make sense inside a block") if($directiveDepth >= 1);
